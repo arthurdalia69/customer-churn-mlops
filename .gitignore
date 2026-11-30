@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# MLflow : les runs restent sur chaque ordinateur
+mlruns/
+mlartifacts/
+mlflow.db
+
+# Jeu de données : chacun le télécharge sur Kaggle
+data/
+
+# macOS
+.DS_Store

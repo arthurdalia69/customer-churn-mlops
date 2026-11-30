@@ -63,6 +63,9 @@ def objective(trial):
 
 
 if __name__ == "__main__":
-    study = optuna.create_study(direction="maximize")
-    study.optimize(objective, n_trials=30)
+    with mlflow.start_run(run_name="study_LogisticRegression"):
+        study = optuna.create_study(direction="maximize", study_name="study_LogisticRegression")
+        study.optimize(objective, n_trials=30)
+        mlflow.log_params(study.best_params)
+        mlflow.log_metric("best_f1", study.best_value)
     print("Meilleur F1 :", round(study.best_value, 3), "avec", study.best_params)

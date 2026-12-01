@@ -30,6 +30,7 @@ def objective(trial):
         "C": trial.suggest_float("C", 0.001, 100, log=True),
         "solver": trial.suggest_categorical("solver", ["liblinear", "lbfgs"]),
         "class_weight": trial.suggest_categorical("class_weight", [None, "balanced"]),
+        "l1_ratio": 0.0,  # pénalité L2 : remplace penalty="l2", déprécié depuis scikit-learn 1.8
         "max_iter": 1000,
         "random_state": 42,
     }
@@ -50,6 +51,8 @@ def objective(trial):
         }
         mlflow.log_params({**params, "penalty": "l2"})
         mlflow.log_metrics(metrics)
+        for name, value in metrics.items():  # gardées pour le run parent
+            trial.set_user_attr(name, float(value))
         mlflow.sklearn.log_model(model, name="model", input_example=X_train.head(3),
                                  pip_requirements="requirements.txt")
         with tempfile.TemporaryDirectory() as folder:
@@ -70,5 +73,5 @@ if __name__ == "__main__":
                                     sampler=optuna.samplers.TPESampler(seed=42))
         study.optimize(objective, n_trials=30)
         mlflow.log_params(study.best_params)
-        mlflow.log_metric("best_f1", study.best_value)
+        mlflow.log_metrics(study.best_trial.user_attrs)  # les cinq métriques du meilleur essai
     print("Meilleur F1 :", round(study.best_value, 3), "avec", study.best_params)

@@ -6,3 +6,4 @@ numpy==2.5.5
 matplotlib==3.11.2
 jupyter==1.1.1
 kagglehub==1.0.3
+seaborn==0.13.2

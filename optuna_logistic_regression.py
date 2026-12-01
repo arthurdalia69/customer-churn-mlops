@@ -31,6 +31,7 @@ def objective(trial):
         "solver": trial.suggest_categorical("solver", ["liblinear", "lbfgs"]),
         "class_weight": trial.suggest_categorical("class_weight", [None, "balanced"]),
         "max_iter": 1000,
+        "random_state": 42,
     }
     with mlflow.start_run(nested=True, run_name=f"trial_{trial.number}"):
         model = Pipeline([
@@ -64,7 +65,9 @@ def objective(trial):
 
 if __name__ == "__main__":
     with mlflow.start_run(run_name="study_LogisticRegression"):
-        study = optuna.create_study(direction="maximize", study_name="study_LogisticRegression")
+        # Graine fixée : relancer le script redonne les mêmes essais (partie 7)
+        study = optuna.create_study(direction="maximize", study_name="study_LogisticRegression",
+                                    sampler=optuna.samplers.TPESampler(seed=42))
         study.optimize(objective, n_trials=30)
         mlflow.log_params(study.best_params)
         mlflow.log_metric("best_f1", study.best_value)

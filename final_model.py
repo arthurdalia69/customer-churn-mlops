@@ -1,5 +1,6 @@
 """Partie 6 : le modèle final, réentraîné sur train + validation, évalué sur le test, rangé au registre."""
 import os
+import sys
 import tempfile
 import warnings
 
@@ -26,13 +27,23 @@ mlflow.set_experiment(EXPERIMENT)
 
 
 def best_trial(study):
-    """Le meilleur essai d'une étude : son run enfant au F1 de validation le plus haut."""
-    parent = mlflow.search_runs(experiment_names=[EXPERIMENT], output_format="list",
-                                filter_string=f"attributes.run_name = '{study}'",
-                                order_by=["attributes.start_time DESC"], max_results=1)[0]
-    return mlflow.search_runs(experiment_names=[EXPERIMENT], output_format="list",
-                              filter_string=f"tags.mlflow.parentRunId = '{parent.info.run_id}'",
-                              order_by=["metrics.f1 DESC"], max_results=1)[0]
+    """Le meilleur essai d'une étude : son run enfant au F1 de validation le plus haut.
+
+    Arrête le script avec un message clair si l'étude, ses essais ou le modèle manquent.
+    """
+    parents = mlflow.search_runs(experiment_names=[EXPERIMENT], output_format="list",
+                                 filter_string=f"attributes.run_name = '{study}'",
+                                 order_by=["attributes.start_time DESC"], max_results=1)
+    if not parents:
+        sys.exit(f"{study} introuvable dans MLflow : lance d'abord son script Optuna.")
+    trials = mlflow.search_runs(experiment_names=[EXPERIMENT], output_format="list",
+                                filter_string=f"tags.mlflow.parentRunId = '{parents[0].info.run_id}'",
+                                order_by=["metrics.f1 DESC"], max_results=1)
+    if not trials:
+        sys.exit(f"{study} n'a aucun essai dans MLflow : relance son script Optuna.")
+    if not trials[0].outputs.model_outputs:
+        sys.exit(f"Le meilleur essai de {study} n'a pas de modèle enregistré dans MLflow.")
+    return trials[0]
 
 
 if __name__ == "__main__":
@@ -44,7 +55,9 @@ if __name__ == "__main__":
     trial = best[study]
     print("Retenu :", study, trial.info.run_name, trial.data.params)
 
-    # b. Le même modèle, vierge (clone), réentraîné sur train + validation
+    # b. Le même découpage que les deux études (preprocessing.py, graine 42). Le modèle est
+    #    un pipeline : clone() le rend vierge, préparation des données comprise, et tout est
+    #    réappris sur train + validation seulement. Le test reste hors de l'entraînement.
     X, y = load_data()
     X_train, X_val, X_test, y_train, y_val, y_test = split_data(X, y)
     model_id = trial.outputs.model_outputs[0].model_id
@@ -78,11 +91,12 @@ if __name__ == "__main__":
                                              plot_chance_level=True)
             plt.title("Modèle final, ensemble de test")
             plt.savefig(f"{folder}/roc_curve_test.png")
+            plt.close()  # chaque figure est fermée dès qu'elle est enregistrée
             ConfusionMatrixDisplay.from_predictions(y_test, y_pred,
                                                     display_labels=["No Churn", "Churn"])
             plt.title("Modèle final, ensemble de test")
             plt.savefig(f"{folder}/confusion_matrix_test.png")
-            plt.close("all")
+            plt.close()
             mlflow.log_artifact(f"{folder}/roc_curve_test.png")
             mlflow.log_artifact(f"{folder}/confusion_matrix_test.png")
 
